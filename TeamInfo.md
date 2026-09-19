@@ -1,4 +1,4 @@
-# team056-Team56
+# team056-Chicagogogo
 
 ## Basic Information
 
@@ -12,8 +12,7 @@
 | Member1     |  damoon2@illinois.edu  |
 | Member2     |        Lei Wang        |
 | Member2     |  leiw6@illinois.edu    |
-| Member3     |                        |
-| Member3     |                        |
+
 
 ## Project Information
 
