@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>Before You Sign Chicago</title>
+        <link rel="stylesheet" href="style.css">
+
+    </head>
+    <body>
+        <h1>Before You Sign Chicago</h1>
+        <p>Look up building violations before signing a lease in Chicago</p>
+
+        <form action="/" method="get">
+            <label for="address">Address:</label>
+            <input id="address" name="address" type="text" value="<%= address %>">
+            <button type="submit">Search</button>
+        </form>
+
+        <% if (violations.length > 0) { %>
+            <h2>Violations</h2>
+            <ul>
+                <% violations.forEach(violation => { %>
+                    <li><%= violation.violation_date %> - <%= violation.status %> - <%= violation.description %></li>
+                <% }); %>
+            </ul>
+        <% } else if (address) { %>
+            <p>No violations found for <%= address %>.</p>
+        <% } %>
+    </body>
+</html>
