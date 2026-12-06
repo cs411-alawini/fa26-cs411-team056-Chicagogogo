@@ -16,29 +16,64 @@ const port = process.env.PORT || 3000;
 app.set('view engine', 'ejs');
 app.use(express.static('public'));
 
-app.get('/', async (req, res, next) => {
+app.get('/', async (req, res) => {
     const address = typeof req.query.address === 'string'
         ? req.query.address.trim()
         : '';
-    let violations = [];
 
-    if (address) {
-        try {
-            [violations] = await db.execute(`
-                SELECT v.violation_date, v.status, t.description
-                FROM Property p
-                JOIN BuildingViolation v ON p.property_id = v.property_id
-                JOIN ViolationType t ON t.violation_code = v.violation_code
-                WHERE p.street_address = ?
-                ORDER BY v.violation_date DESC, v.violation_id DESC
-            `, [address.toUpperCase()]);
-        } catch (error) {
-            return next(error);
-        }
+    if (!address) {
+        return res.render('index', { address, properties: [] });
     }
 
-    res.render('index', { address, violations });
+    const [properties] = await db.execute(`
+        SELECT property_id, street_address, zip_code,
+               street_address = ? AS exact_match
+        FROM Property
+        WHERE LOCATE(?, street_address) > 0
+        ORDER BY exact_match DESC, street_address, property_id
+        LIMIT 25
+    `, [address, address]);
+
+    const exactMatches = properties.filter(property => property.exact_match);
+    if (exactMatches.length === 1) {
+        return res.redirect(`/properties/${exactMatches[0].property_id}`);
+    }
+
+    res.render('index', { address, properties });
 });
+
+app.get('/properties/:propertyId', async (req, res) => {
+    const propertyId = Number(req.params.propertyId);
+    if (!Number.isSafeInteger(propertyId) || String(propertyId) !== req.params.propertyId) {
+        return res.status(404).send('Property not found.');
+    }
+
+    const [[property]] = await db.execute(`
+        SELECT p.street_address, p.zip_code, ca.name AS community_area
+        FROM Property p
+        JOIN CommunityArea ca ON p.community_area_id = ca.community_area_id
+        WHERE p.property_id = ?
+    `, [propertyId]);
+
+    if (!property) {
+        return res.status(404).send('Property not found.');
+    }
+
+    const keyword = typeof req.query.keyword === 'string'
+        ? req.query.keyword.trim()
+        : '';
+    const [violations] = await db.execute(`
+        SELECT v.violation_date, v.status, t.description
+        FROM BuildingViolation v
+        JOIN ViolationType t ON v.violation_code = t.violation_code
+        WHERE v.property_id = ?
+          AND (? = '' OR LOCATE(?, t.description) > 0 OR LOCATE(?, t.violation_code) > 0)
+        ORDER BY v.violation_date DESC, v.violation_id DESC
+    `, [propertyId, keyword, keyword, keyword]);
+
+    res.render('property', { property, keyword, violations });
+});
+
 app.listen(port, () => {
     console.log(`Server is running on port ${port}`);
 });

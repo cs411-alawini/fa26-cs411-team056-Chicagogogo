@@ -3,28 +3,35 @@
     <head>
         <meta charset="UTF-8">
         <title>Before You Sign Chicago</title>
-        <link rel="stylesheet" href="style.css">
-
+        <link rel="stylesheet" href="/style.css">
     </head>
     <body>
         <h1>Before You Sign Chicago</h1>
         <p>Look up building violations before signing a lease in Chicago</p>
 
         <form action="/" method="get">
-            <label for="address">Address:</label>
-            <input id="address" name="address" type="text" value="<%= address %>">
+            <label for="address">Street address or keyword:</label>
+            <input id="address" name="address" type="text" value="<%= address %>" placeholder="Henderson">
             <button type="submit">Search</button>
         </form>
 
-        <% if (violations.length > 0) { %>
-            <h2>Violations</h2>
+        <% if (properties.length > 0) { %>
+            <h2>Matching addresses</h2>
             <ul>
-                <% violations.forEach(violation => { %>
-                    <li><%= violation.violation_date %> - <%= violation.status %> - <%= violation.description %></li>
+                <% properties.forEach(property => { %>
+                    <li>
+                        <a href="/properties/<%= property.property_id %>"><%= property.street_address %></a>
+                        <% if (property.zip_code) { %>
+                            <span><%= property.zip_code %></span>
+                        <% } %>
+                    </li>
                 <% }); %>
             </ul>
+            <% if (properties.length === 25) { %>
+                <p>Showing up to 25 addresses. Add a house number to narrow your search.</p>
+            <% } %>
         <% } else if (address) { %>
-            <p>No violations found for <%= address %>.</p>
+            <p>No matching addresses for <%= address %>.</p>
         <% } %>
     </body>
 </html>

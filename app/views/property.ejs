@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title><%= property.street_address %> | Before You Sign Chicago</title>
+        <link rel="stylesheet" href="/style.css">
+    </head>
+    <body>
+        <p><a href="/">Search for another address</a></p>
+        <h1><%= property.street_address %></h1>
+        <p><%= property.community_area %><% if (property.zip_code) { %> · <%= property.zip_code %><% } %></p>
+
+        <form method="get">
+            <label for="keyword">Violation keyword:</label>
+            <input id="keyword" name="keyword" type="text" value="<%= keyword %>" placeholder="roof">
+            <button type="submit">Filter</button>
+        </form>
+
+        <% if (violations.length > 0) { %>
+            <h2>Building violations (<%= violations.length %>)</h2>
+            <ul>
+                <% violations.forEach(violation => { %>
+                    <li><%= violation.violation_date %> - <%= violation.status %> - <%= violation.description %></li>
+                <% }); %>
+            </ul>
+        <% } else if (keyword) { %>
+            <p>No violations match <%= keyword %>.</p>
+        <% } else { %>
+            <p>No building violations found for this address in the imported data.</p>
+        <% } %>
+    </body>
+</html>
