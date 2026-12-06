@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>Saved Properties | Before You Sign Chicago</title>
+        <link rel="stylesheet" href="/style.css">
+    </head>
+    <body>
+        <p><a href="/">Search for another address</a></p>
+        <h1>Saved Properties</h1>
+
+        <% if (notice) { %>
+            <p role="status"><%= notice %></p>
+        <% } %>
+
+        <% if (properties.length === 0) { %>
+            <p>You haven't saved any properties yet.</p>
+        <% } else { %>
+            <ul>
+                <% properties.forEach(property => { %>
+                    <li>
+                        <h2><a href="/properties/<%= property.property_id %>"><%= property.street_address || `Property ${property.property_id}` %></a></h2>
+                        <form action="/saved-properties/<%= property.property_id %>/update" method="post">
+                            <label for="nickname-<%= property.property_id %>">Nickname:</label>
+                            <input id="nickname-<%= property.property_id %>" name="nickname" type="text" value="<%= property.nickname ?? '' %>">
+                            <label for="status-<%= property.property_id %>">Status:</label>
+                            <select id="status-<%= property.property_id %>" name="status" required>
+                                <% if (!statuses.includes(property.status)) { %>
+                                    <option value="" disabled selected><%= property.status || 'Choose a status' %></option>
+                                <% } %>
+                                <% statuses.forEach(status => { %>
+                                    <option value="<%= status %>"<% if (status === property.status) { %> selected<% } %>><%= status %></option>
+                                <% }); %>
+                            </select>
+                            <button type="submit">Update</button>
+                        </form>
+                        <form action="/saved-properties/<%= property.property_id %>/remove" method="post">
+                            <button type="submit">Remove</button>
+                        </form>
+                    </li>
+                <% }); %>
+            </ul>
+        <% } %>
+    </body>
+</html>

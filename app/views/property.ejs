@@ -7,8 +7,16 @@
     </head>
     <body>
         <p><a href="/">Search for another address</a></p>
+        <p><a href="/saved-properties">Saved Properties</a></p>
         <h1><%= property.street_address %></h1>
         <p><%= property.community_area %><% if (property.zip_code) { %> · <%= property.zip_code %><% } %></p>
+
+        <% if (notice) { %>
+            <p role="status"><%= notice %></p>
+        <% } %>
+        <form action="/properties/<%= propertyId %>/save<% if (keyword) { %>?keyword=<%= encodeURIComponent(keyword) %><% } %>" method="post">
+            <button type="submit">Save Property</button>
+        </form>
 
         <form method="get">
             <label for="keyword">Violation keyword:</label>
