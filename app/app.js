@@ -28,9 +28,28 @@ app.set('view engine', 'ejs');
 app.use(express.static('public'));
 app.use(express.urlencoded({ extended: false }));
 
-app.param('propertyId', (req, res, next, value) => {
+function parsePropertyId(value) {
+    if (typeof value !== 'string') {
+        return null;
+    }
     const propertyId = Number(value);
-    if (!Number.isSafeInteger(propertyId) || String(propertyId) !== value) {
+    return Number.isSafeInteger(propertyId) && String(propertyId) === value ? propertyId : null;
+}
+
+function isReportDate(value) {
+    if (value === '') {
+        return true;
+    }
+    if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) {
+        return false;
+    }
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+app.param('propertyId', (req, res, next, value) => {
+    const propertyId = parsePropertyId(value);
+    if (propertyId === null) {
         return res.status(404).send('Property not found.');
     }
 
@@ -90,8 +109,37 @@ app.get('/properties/:propertyId', async (req, res) => {
         ORDER BY v.violation_date DESC, v.violation_id DESC
     `, [propertyId, keyword, keyword, keyword]);
 
+    const reportRequested = req.query.report === '1';
+    const startDate = req.query.startDate ?? '';
+    const endDate = req.query.endDate ?? '';
+    let reportError;
+    let report;
+
+    if (reportRequested) {
+        if (!isReportDate(startDate) || !isReportDate(endDate)) {
+            reportError = 'Enter valid dates in YYYY-MM-DD format.';
+        } else {
+            try {
+                const [[monthly, [community]]] = await db.execute(
+                    'CALL GetPropertyReport(?, ?, ?)',
+                    [propertyId, startDate || null, endDate || null],
+                );
+                report = { monthly, community };
+            } catch (error) {
+                if (error.code !== 'ER_SIGNAL_EXCEPTION') {
+                    throw error;
+                }
+                reportError = error.sqlMessage;
+            }
+        }
+    }
+
     const notice = saveNotices.get(req.query.notice);
-    res.render('property', { property, propertyId, keyword, violations, notice });
+    res.status(reportError ? 400 : 200).render('property', {
+        property, propertyId, keyword, violations, notice, reportRequested, report, reportError,
+        startDate: typeof startDate === 'string' ? startDate : '',
+        endDate: typeof endDate === 'string' ? endDate : '',
+    });
 });
 
 app.post('/properties/:propertyId/save', async (req, res) => {
@@ -123,24 +171,108 @@ app.post('/properties/:propertyId/save', async (req, res) => {
     res.redirect(303, `/properties/${propertyId}?${query}`);
 });
 
-async function renderSavedProperties(res, notice, statusCode = 200) {
-    const [properties] = await db.execute(`
-        SELECT p.property_id, p.street_address, s.status, s.nickname
+async function renderSavedProperties(res, notice, statusCode = 200, comparison = [], comparisonIds = []) {
+    const [rows] = await db.execute(`
+        SELECT p.property_id, p.street_address, s.status, s.nickname,
+               h.history_id, h.old_status, h.new_status, h.changed_at
         FROM Saves s
         JOIN Property p ON p.property_id = s.property_id
+        LEFT JOIN SavedPropertyStatusHistory h
+            ON h.user_id = s.user_id AND h.property_id = s.property_id
         WHERE s.user_id = ?
-        ORDER BY s.saved_at DESC, p.property_id
+        ORDER BY s.saved_at DESC, p.property_id, h.changed_at DESC, h.history_id DESC
     `, [demoUserId]);
 
+    const properties = new Map();
+    for (const { history_id, old_status, new_status, changed_at, ...property } of rows) {
+        if (!properties.has(property.property_id)) {
+            properties.set(property.property_id, { ...property, history: [] });
+        }
+        if (history_id !== null) {
+            properties.get(property.property_id).history.push({ old_status, new_status, changed_at });
+        }
+    }
+
     res.status(statusCode).render('saved-properties', {
-        properties,
+        properties: [...properties.values()],
         statuses: savedPropertyStatuses,
         notice,
+        comparison,
+        comparisonIds,
     });
 }
 
+async function compareSavedProperties(propertyIds) {
+    const connection = await db.getConnection();
+    const parameters = [demoUserId, ...propertyIds];
+
+    try {
+        await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        await connection.query('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
+
+        const [properties] = await connection.execute(`
+            SELECT p.property_id, p.street_address, ca.name AS community_area,
+                   COUNT(v.violation_id) AS violation_count,
+                   COUNT(CASE WHEN v.status = 'OPEN' THEN 1 END) AS open_violation_count
+            FROM Saves s
+            JOIN Property p ON p.property_id = s.property_id
+            JOIN CommunityArea ca ON ca.community_area_id = p.community_area_id
+            LEFT JOIN BuildingViolation v ON v.property_id = p.property_id
+            WHERE s.user_id = ? AND s.property_id IN (?, ?)
+            GROUP BY p.property_id, p.street_address, ca.community_area_id, ca.name
+        `, parameters);
+
+        if (properties.length !== 2) {
+            await connection.rollback();
+            return null;
+        }
+
+        const [requests] = await connection.execute(`
+            SELECT p.property_id, r.request_type, COUNT(r.request_id) AS request_count
+            FROM Saves s
+            JOIN Property p ON p.property_id = s.property_id
+            JOIN CommunityArea ca ON ca.community_area_id = p.community_area_id
+            LEFT JOIN ServiceRequest r ON r.community_area_id = ca.community_area_id
+            WHERE s.user_id = ? AND s.property_id IN (?, ?)
+            GROUP BY p.property_id, ca.community_area_id, r.request_type
+            ORDER BY p.property_id, request_count DESC, r.request_type
+        `, parameters);
+
+        await connection.commit();
+        return propertyIds.map(propertyId => ({
+            ...properties.find(property => property.property_id === propertyId),
+            requests: requests.filter(row => row.property_id === propertyId && row.request_count > 0),
+        }));
+    } catch (error) {
+        try {
+            await connection.rollback();
+        } catch (rollbackError) {
+            connection.destroy();
+            throw new AggregateError([error, rollbackError], 'Saved property comparison failed.');
+        }
+        throw error;
+    } finally {
+        connection.release();
+    }
+}
+
 app.get('/saved-properties', async (req, res) => {
-    await renderSavedProperties(res, listNotices.get(req.query.notice));
+    const { firstPropertyId, secondPropertyId } = req.query;
+    if (firstPropertyId === undefined && secondPropertyId === undefined) {
+        return renderSavedProperties(res, listNotices.get(req.query.notice));
+    }
+
+    const propertyIds = [firstPropertyId, secondPropertyId].map(parsePropertyId);
+    if (propertyIds.includes(null) || propertyIds[0] === propertyIds[1]) {
+        return renderSavedProperties(res, 'Choose two different saved properties.', 400, [], propertyIds);
+    }
+
+    const comparison = await compareSavedProperties(propertyIds);
+    if (!comparison) {
+        return renderSavedProperties(res, 'Both properties must be in Saved Properties.', 404, [], propertyIds);
+    }
+
+    return renderSavedProperties(res, undefined, 200, comparison, propertyIds);
 });
 
 app.post('/saved-properties/:propertyId/update', async (req, res) => {

@@ -19,10 +19,68 @@
         </form>
 
         <form method="get">
+            <% if (reportRequested) { %>
+                <input type="hidden" name="report" value="1">
+                <input type="hidden" name="startDate" value="<%= startDate %>">
+                <input type="hidden" name="endDate" value="<%= endDate %>">
+            <% } %>
             <label for="keyword">Violation keyword:</label>
             <input id="keyword" name="keyword" type="text" value="<%= keyword %>" placeholder="roof">
             <button type="submit">Filter</button>
         </form>
+
+        <section aria-labelledby="report-title">
+            <h2 id="report-title">Property violation report</h2>
+            <p>Leave either date blank to use that end of the imported violation date range. The keyword filter applies to the violation list below.</p>
+            <form method="get">
+                <input type="hidden" name="report" value="1">
+                <% if (keyword) { %>
+                    <input type="hidden" name="keyword" value="<%= keyword %>">
+                <% } %>
+                <label for="report-start">Start date:</label>
+                <input id="report-start" name="startDate" type="date" value="<%= startDate %>">
+                <label for="report-end">End date:</label>
+                <input id="report-end" name="endDate" type="date" value="<%= endDate %>">
+                <button type="submit">Generate report</button>
+            </form>
+            <% if (reportError) { %>
+                <p role="alert"><%= reportError %></p>
+            <% } %>
+            <% if (report) { %>
+                <% if (report.community.start_date && report.community.end_date) { %>
+                    <p>Report period: <%= report.community.start_date %> through <%= report.community.end_date %>, inclusive.</p>
+                <% } else { %>
+                    <p>The imported data has no dated violations to complete the report period.</p>
+                <% } %>
+                <h3>Property violations by month and recorded status</h3>
+                <% if (report.monthly.length === 0) { %>
+                    <p>No dated violations for this property in the report period.</p>
+                <% } else { %>
+                    <table class="statistics">
+                        <thead>
+                            <tr><th scope="col">Month</th><th scope="col">Status</th><th scope="col">Violations</th></tr>
+                        </thead>
+                        <tbody>
+                            <% report.monthly.forEach(row => { %>
+                                <tr>
+                                    <td><%= row.violation_month %></td>
+                                    <td><%= row.status ?? 'Unspecified' %></td>
+                                    <td><%= row.violation_count %></td>
+                                </tr>
+                            <% }); %>
+                        </tbody>
+                    </table>
+                <% } %>
+                <h3>Community comparison</h3>
+                <p>The <%= report.community.community_area %> sample includes all <%= report.community.property_count %> imported properties in this community, including this property and those with zero violations in the report period.</p>
+                <dl>
+                    <dt>This property's violations</dt>
+                    <dd><%= report.community.property_violation_count %></dd>
+                    <dt>Community average violations per property</dt>
+                    <dd><%= report.community.average_violation_count %></dd>
+                </dl>
+            <% } %>
+        </section>
 
         <% if (violations.length > 0) { %>
             <h2>Building violations (<%= violations.length %>)</h2>

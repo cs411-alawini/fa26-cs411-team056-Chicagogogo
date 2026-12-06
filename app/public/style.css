@@ -1,0 +1,27 @@
+.comparison {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.comparison > section {
+    border: 1px solid #bbb;
+    padding: 1rem;
+}
+
+.statistics {
+    border-collapse: collapse;
+}
+
+.statistics th,
+.statistics td {
+    border-bottom: 1px solid #ccc;
+    padding: 0.25rem 0.75rem;
+    text-align: left;
+}
+
+@media (max-width: 40rem) {
+    .comparison {
+        grid-template-columns: 1fr;
+    }
+}
