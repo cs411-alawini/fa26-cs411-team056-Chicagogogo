@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Saved Properties | Before You Sign Chicago</title>
+        <link rel="stylesheet" href="/style.css">
+    </head>
+    <body>
+        <p><a href="/">Search for another address</a></p>
+        <h1>Saved Properties</h1>
+
+        <% if (notice) { %>
+            <p role="status"><%= notice %></p>
+        <% } %>
+
+        <% if (properties.length >= 2) { %>
+            <form method="get" action="/saved-properties">
+                <% ['first', 'second'].forEach((position, index) => { %>
+                    <label for="<%= position %>-property"><%= index === 0 ? 'First' : 'Second' %> property:</label>
+                    <select id="<%= position %>-property" name="<%= position %>PropertyId" required>
+                        <option value="">Choose an address</option>
+                        <% properties.forEach(property => { %>
+                            <option value="<%= property.property_id %>"<% if (property.property_id === comparisonIds[index]) { %> selected<% } %>><%= property.street_address || `Property ${property.property_id}` %></option>
+                        <% }); %>
+                    </select>
+                <% }); %>
+                <button type="submit">Compare properties</button>
+            </form>
+        <% } %>
+
+        <% if (comparison.length) { %>
+            <section aria-labelledby="comparison-title">
+                <h2 id="comparison-title">Property comparison</h2>
+                <p>Building violation counts cover all imported records for each address. The 311 counts cover all imported requests in each address's community area.</p>
+                <div class="comparison">
+                    <% comparison.forEach(property => { %>
+                        <section>
+                            <h3><a href="/properties/<%= property.property_id %>"><%= property.street_address || `Property ${property.property_id}` %></a></h3>
+                            <p><%= property.community_area %></p>
+                            <dl>
+                                <dt>Total building violations</dt>
+                                <dd><%= property.violation_count %></dd>
+                                <dt>OPEN building violations</dt>
+                                <dd><%= property.open_violation_count %></dd>
+                            </dl>
+                            <h4>Community-level 311 requests by type</h4>
+                            <% if (property.requests.length === 0) { %>
+                                <p>No 311 requests for this community in the imported data.</p>
+                            <% } else { %>
+                                <table class="statistics">
+                                    <thead>
+                                        <tr><th scope="col">Request type</th><th scope="col">Requests</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        <% property.requests.forEach(request => { %>
+                                            <tr><td><%= request.request_type ?? 'Unspecified' %></td><td><%= request.request_count %></td></tr>
+                                        <% }); %>
+                                    </tbody>
+                                </table>
+                            <% } %>
+                        </section>
+                    <% }); %>
+                </div>
+            </section>
+        <% } %>
+
+        <% if (properties.length === 0) { %>
+            <p>You haven't saved any properties yet.</p>
+        <% } else { %>
+            <ul>
+                <% properties.forEach(property => { %>
+                    <li>
+                        <h2><a href="/properties/<%= property.property_id %>"><%= property.street_address || `Property ${property.property_id}` %></a></h2>
+                        <form action="/saved-properties/<%= property.property_id %>/update" method="post">
+                            <label for="nickname-<%= property.property_id %>">Nickname:</label>
+                            <input id="nickname-<%= property.property_id %>" name="nickname" type="text" value="<%= property.nickname ?? '' %>">
+                            <label for="status-<%= property.property_id %>">Status:</label>
+                            <select id="status-<%= property.property_id %>" name="status" required>
+                                <% if (!statuses.includes(property.status)) { %>
+                                    <option value="" disabled selected><%= property.status || 'Choose a status' %></option>
+                                <% } %>
+                                <% statuses.forEach(status => { %>
+                                    <option value="<%= status %>"<% if (status === property.status) { %> selected<% } %>><%= status %></option>
+                                <% }); %>
+                            </select>
+                            <button type="submit">Update</button>
+                        </form>
+                        <form action="/saved-properties/<%= property.property_id %>/remove" method="post">
+                            <button type="submit">Remove</button>
+                        </form>
+                        <h3>Status history</h3>
+                        <% if (property.history.length === 0) { %>
+                            <p>No status changes yet.</p>
+                        <% } else { %>
+                            <ul>
+                                <% property.history.forEach(change => { %>
+                                    <li><%= change.changed_at %>: <%= change.old_status ?? 'Unset' %> → <%= change.new_status ?? 'Unset' %></li>
+                                <% }); %>
+                            </ul>
+                        <% } %>
+                    </li>
+                <% }); %>
+            </ul>
+        <% } %>
+    </body>
+</html>
