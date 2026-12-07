@@ -19,7 +19,7 @@
 |   Info      |        Description     |
 | ----------- | ---------------------- |
 |  Title      |       Before You Sign Chicago     |
-| System URL  |      | System URL | Local demo at `http://localhost:3000`. See the [setup instructions](app/README.md). |    |
+| System URL | Local demo at `http://localhost:3000`. See the [setup instructions](app/README.md). |
 | Video Link  |     [ link_to_video ](https://youtu.be/2H2Z-uThF5k)    |
 
 ## Project Summary
