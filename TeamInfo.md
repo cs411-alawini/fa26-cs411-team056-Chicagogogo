@@ -20,7 +20,7 @@
 | ----------- | ---------------------- |
 |  Title      |       Before You Sign Chicago     |
 | System URL  |      link_to_system    |
-| Video Link  |      link_to_video     |
+| Video Link  |     [ link_to_video ](https://youtu.be/2H2Z-uThF5k)    |
 
 ## Project Summary
 
